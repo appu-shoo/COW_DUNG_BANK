@@ -1,0 +1,4 @@
+{
+  "navigationFallback": { "rewrite": "/index.html", "exclude": ["/api/*", "/*.{css,js,svg,png,jpg,ico}"] },
+  "globalHeaders": { "X-Content-Type-Options": "nosniff" }
+}

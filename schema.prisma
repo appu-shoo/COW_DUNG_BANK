@@ -1,0 +1,156 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  FARMER
+  DRIVER
+  PLANT_ADMIN
+}
+
+enum WasteType {
+  COW_DUNG
+  CROP_RESIDUE
+}
+
+enum ListingStatus {
+  PENDING
+  CLUSTERED
+  DISPATCHED
+  PICKED_UP
+  COLLECTED
+}
+
+enum ClusterStatus {
+  ACCUMULATING
+  THRESHOLD_MET
+  IN_TRANSIT
+  COMPLETED
+}
+
+model User {
+  id               Int      @id @default(autoincrement())
+  name             String
+  email            String   @unique
+  passwordHash     String
+  role             Role
+  phone            String?
+  village          String?
+  lat              Float?
+  lng              Float?
+  walletBalance    Float    @default(0)
+  slurryCreditsKg  Float    @default(0)
+  cattleCount      Int      @default(0)
+  farmSizeAcres    Float    @default(0)
+  createdAt        DateTime @default(now())
+  farmerId         Int?     @unique
+  farmer           Farmer?  @relation(fields: [farmerId], references: [id])
+}
+
+model Farmer {
+  id               Int                @id @default(autoincrement())
+  name             String
+  village          String
+  cluster          String
+  lat              Float
+  lng              Float
+  herdSize         Int                @default(0)
+  phone            String?
+  status           String             @default("active")
+  role             Role               @default(FARMER)
+  walletBalance    Float              @default(0)
+  slurryCreditsKg  Float              @default(0)
+  user             User?
+  listings         BiomassListing[]
+  slurryRequests   SlurryRequest[]
+}
+
+model BiomassListing {
+  id             Int           @id @default(autoincrement())
+  farmerId       Int
+  farmer         Farmer        @relation(fields: [farmerId], references: [id])
+  wasteType      WasteType
+  quantityKg     Float
+  lat            Float
+  lng            Float
+  status         ListingStatus @default(PENDING)
+  clusterId      Int?
+  cluster        Cluster?      @relation(fields: [clusterId], references: [id])
+  createdAt      DateTime      @default(now())
+  actualWeightKg Float?
+  pickedUpAt     DateTime?
+}
+
+model Cluster {
+  id                   Int             @id @default(autoincrement())
+  regionName           String
+  centerLat            Float
+  centerLng            Float
+  totalQuantityKg      Float           @default(0)
+  thresholdKg          Float           @default(3000)
+  status               ClusterStatus   @default(ACCUMULATING)
+  optimizedRouteJson   String?
+  listings             BiomassListing[]
+}
+
+model Plant {
+  id          Int     @id @default(autoincrement())
+  name        String
+  lat         Float
+  lng         Float
+  capacityTpd Float
+  processingTpd Float
+  gasOutputM3 Float
+  slurryKg    Float
+  status      String
+  routes      Route[]
+}
+
+model Route {
+  id           Int     @id @default(autoincrement())
+  name         String
+  cluster      String
+  plantId      Int
+  plant        Plant   @relation(fields: [plantId], references: [id])
+  vehicle      String
+  distanceKm   Float
+  loadKg       Float
+  status       String
+  sequenceJson String
+}
+
+model SlurryRequest {
+  id          Int      @id @default(autoincrement())
+  requester   String
+  village     String
+  quantityKg  Float
+  purpose     String
+  status      String
+  requestedAt DateTime @default(now())
+  farmerId    Int?
+  farmer      Farmer?  @relation(fields: [farmerId], references: [id])
+}
+
+model PlantMetric {
+  id                         Int    @id @default(autoincrement())
+  plantName                  String
+  totalBiomassProcessedKg    Float  @default(0)
+  biogasGeneratedM3          Float  @default(0)
+  digesterTempC              Float  @default(38)
+  digesterPh                 Float  @default(7.2)
+  bioSlurryAvailableKg       Float  @default(0)
+  activeUptimePercent        Float  @default(98)
+}
+
+model PlantSettings {
+  id                     Int   @id @default(1)
+  clusterThresholdKg     Float @default(3000)
+  cowDungPayoutPerKg     Float @default(2.5)
+  cropResiduePayoutPerKg Float @default(1.8)
+}
